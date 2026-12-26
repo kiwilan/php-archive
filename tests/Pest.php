@@ -10,6 +10,7 @@ define('ZIP', __DIR__.'/media/archive.zip');
 define('PDF', __DIR__.'/media/pdf-example.pdf');
 define('PDF_SIMPLE', __DIR__.'/media/pdf-simple.pdf');
 define('PDF_EMPTY', __DIR__.'/media/pdf-empty.pdf');
+define('PDF_ARRAY_METADATA', __DIR__.'/media/pdf-array-metadata.pdf');
 
 define('ZIP_PASSWORD', __DIR__.'/media/archive-password.zip');
 define('RAR_PASSWORD', __DIR__.'/media/archive-password.rar');

@@ -25,22 +25,14 @@ class PdfMeta
             return new self;
         }
 
-        $title = $details['Title'] ?? null;
-        $author = $details['Author'] ?? null;
-        $subject = $details['Subject'] ?? null;
+        $title = self::parseString($details['Title'] ?? null);
+        $author = self::parseString($details['Author'] ?? null);
+        $subject = self::parseString($details['Subject'] ?? null);
         $keywords = $details['Keywords'] ?? null;
-        $creator = $details['Creator'] ?? null;
-        $creationDate = $details['CreationDate'] ?? null;
-        $modDate = $details['ModDate'] ?? null;
+        $creator = self::parseString($details['Creator'] ?? null);
+        $creationDate = self::parseDate($details['CreationDate'] ?? null);
+        $modDate = self::parseDate($details['ModDate'] ?? null, latest: true);
         $pages = $details['Pages'] ?? null;
-
-        if ($creationDate) {
-            $creationDate = new DateTime($creationDate);
-        }
-
-        if ($modDate) {
-            $modDate = new DateTime($modDate);
-        }
 
         $self = new self(
             title: $title,
@@ -57,7 +49,7 @@ class PdfMeta
         }
 
         if (is_array($keywords)) {
-            $keywords = implode(',', $keywords);
+            $keywords = implode(',', self::flattenStrings($keywords));
         }
         $self->keywords = explode(',', $keywords);
 
@@ -66,6 +58,66 @@ class PdfMeta
         $self->keywords = array_unique($self->keywords);
 
         return $self;
+    }
+
+    /**
+     * `smalot/pdfparser` returns an array when the value is an indirect reference or a PDF array.
+     */
+    private static function parseString(mixed $value): ?string
+    {
+        if (is_array($value)) {
+            return self::flattenStrings($value)[0] ?? null;
+        }
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * Dates are strings, except inside a PDF array where `smalot/pdfparser` returns `DateTime` objects.
+     *
+     * Strings without a year are ignored, because `DateTime` would complete them with the current date.
+     * With multiple dates, the first valid one is used, or the last valid one if `$latest` is true.
+     */
+    private static function parseDate(mixed $value, bool $latest = false): ?DateTime
+    {
+        if ($value instanceof DateTime) {
+            return $value;
+        }
+
+        if (is_array($value)) {
+            foreach ($latest ? array_reverse($value) : $value as $item) {
+                if ($date = self::parseDate($item, $latest)) {
+                    return $date;
+                }
+            }
+
+            return null;
+        }
+
+        if (! is_string($value) || ! preg_match('/\d{4}/', $value)) {
+            return null;
+        }
+
+        try {
+            return new DateTime($value);
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function flattenStrings(array $values): array
+    {
+        $strings = [];
+        array_walk_recursive($values, function ($value) use (&$strings) {
+            if (is_string($value) && trim($value) !== '') {
+                $strings[] = $value;
+            }
+        });
+
+        return $strings;
     }
 
     public function getTitle(): ?string
